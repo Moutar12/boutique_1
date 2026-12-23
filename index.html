@@ -109,7 +109,7 @@ V.home=()=>(db.dirty>=10?'<div class="warn">⚠️ '+db.dirty+' opérations depu
  '<button class="big" onclick="go(\'stock\')">📦 GESTION DE STOCK</button><button class="big c" onclick="go(\'credit\')">🧾 GESTION DE CRÉDIT</button>';
 V.stock=()=>'<div style="display:flex;gap:8px"><input id="q" type="search" placeholder="🔍 Rechercher un produit" oninput="fillStock()"><button class="btn" onclick="editP()">＋</button></div><div id="lst" style="margin-top:12px"></div>';
 function fillStock(){const q=norm($('#q').value),L=db.products.filter(p=>norm(p.lib).includes(q)).sort((a,b)=>a.lib.localeCompare(b.lib,'fr'));
- $('#lst').innerHTML=L.length?'<div class="tw"><table><tr><th>Produit</th><th class="n">Valeur</th><th class="n">Qté</th><th class="n">Prix unit.</th></tr>'+L.map(p=>'<tr onclick="editP(\''+p.id+'\')"><td>'+esc(p.lib)+'<br><small>Gros : '+F.format(p.gros)+'</small></td><td class="n"><b>'+F.format(r2(p.cost*p.qty))+'</b></td><td class="n">'+F.format(p.qty)+'</td><td class="n">'+F.format(p.cost)+'</td></tr>').join('')+'</table></div><p style="color:var(--m);font-size:13px">Touchez une ligne pour la modifier ou la supprimer.</p>':'<p style="color:var(--m)">'+(db.products.length?'Aucun résultat.':'Aucun produit. Touchez ＋ pour en ajouter.')+'</p>';
+ $('#lst').innerHTML=L.length?'<div class="tw"><table><tr><th>Produit</th><th class="n">Prix gros</th><th class="n">Qté</th><th class="n">Prix unit.</th></tr>'+L.map(p=>'<tr onclick="editP(\''+p.id+'\')"><td>'+esc(p.lib)+'</td><td class="n"><b>'+F.format(p.gros)+'</b></td><td class="n">'+F.format(p.qty)+'</td><td class="n">'+F.format(p.cost)+'</td></tr>').join('')+'</table></div><p style="color:var(--m);font-size:13px">Touchez une ligne pour la modifier ou la supprimer.</p>':'<p style="color:var(--m)">'+(db.products.length?'Aucun résultat.':'Aucun produit. Touchez ＋ pour en ajouter.')+'</p>';
  const t=$('#tot');t.hidden=false;t.innerHTML='<small>VALEUR TOTALE DU STOCK</small><b>'+fm(totStock())+'</b>'}
 const unitP=f=>{const g=num(val(f,'gros')),q=num(val(f,'qty'));return g>=0&&q>0?r2(g/q):null};
 let EP;function autoU(f,s){if(s&&EP)return;const u=unitP(f);if(u!==null)f.elements.cost.value=u}
@@ -145,7 +145,7 @@ V.stats=()=>{const D={},M={},n=new Date();db.credits.forEach(c=>{D[c.date]=(D[c.
  '<h3>Crédits par jour (14 derniers jours, FCFA)</h3><div class="card">'+bars(days,D,k=>k.slice(8)+'/'+k.slice(5,7))+'</div><h3>Crédits par mois (12 derniers mois, FCFA)</h3><div class="card">'+bars(mons,M,k=>k.slice(5)+'/'+k.slice(2,4))+'</div><h3>Historique des mouvements</h3>'+histHtml(60)};
 V.data=()=>'<div class="card"><small>Propriétaire</small><input value="'+esc(db.owner)+'" placeholder="Prénom et nom" onchange="db.owner=this.value.trim();save();head()"></div>'+
  '<h3>Excel</h3><button class="btn w" onclick="expX()">Exporter vers Excel (.xlsx)</button><label class="btn o w">Importer un fichier Excel<input type="file" accept=".xlsx" hidden onchange="impX(this)"></label><p style="color:var(--m);font-size:13px">Import : feuilles « Stock » (Libellé, Prix en gros, Quantité, Prix unitaire) et « Crédits » (Date, Client, Unité, Désignation, Prix unitaire, Quantité). Les lignes sont ajoutées aux données actuelles.</p>'+
- '<h3>Sauvegarde</h3><button class="btn w" onclick="bkp()">Sauvegarder (fichier .json)</button><label class="btn o w">Restaurer une sauvegarde<input type="file" accept=".json,application/json" hidden onchange="rst(this)"></label><button class="btn o w" onclick="undo()">Revenir à l’état précédent</button><button class="btn d w" onclick="wipe()">Tout effacer</button>'+
+ '<h3>Sauvegarde</h3><button class="btn w" onclick="bkp()">Enregistrer la base de données (data.json)</button><label class="btn o w">Restaurer une sauvegarde<input type="file" accept=".json,application/json" hidden onchange="rst(this)"></label><button class="btn o w" onclick="undo()">Revenir à l’état précédent</button><button class="btn d w" onclick="wipe()">Tout effacer</button>'+
  '<p style="color:var(--m);font-size:13px">Dernier état sauvegardé : '+db.dirty+' opération(s) depuis la dernière sauvegarde. Toutes les données restent sur cet appareil.</p>';
 async function saveFile(name,blob){try{const d=typeof claude!=='undefined'&&await claude.use('downloads');if(d){await d.save({filename:name,data:blob});return true}}catch(e){if(e&&e.code==='declined')return false}
  try{const file=new File([blob],name,{type:blob.type});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return true}const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},4000);return true}catch(e){return false}}
@@ -165,7 +165,7 @@ async function impX(inp){const file=inp.files[0];inp.value='';if(!file)return;
   db.products.push(...P);db.credits.push(...C);C.forEach(c=>{if(!BU.some(u=>u[0]===c.unit)&&!db.units.includes(c.unit))db.units.push(c.unit)});
   commit('Import','Excel : '+P.length+' produit(s), '+C.length+' crédit(s)');render();al('Import terminé.')}
  catch(e){al('Fichier illisible. Vérifiez qu’il s’agit d’un .xlsx (et iOS 16.4 ou plus récent).')}}
-async function bkp(){if(await saveFile('boutique-sauvegarde-'+ymd(new Date())+'.json',new Blob([JSON.stringify(db)],{type:'application/json'}))){db.dirty=0;save();render()}}
+async function bkp(){if(await saveFile('data.json',new Blob([JSON.stringify(db)],{type:'application/json'}))){db.dirty=0;save();render()}}
 async function rst(inp){const file=inp.files[0];inp.value='';if(!file)return;
  try{const o=JSON.parse(await file.text());if(!Array.isArray(o.products)||!Array.isArray(o.credits))throw 0;
   if(!await cf('Remplacer toutes les données actuelles par cette sauvegarde ? (vous pourrez annuler avec « Revenir à l’état précédent »)'))return;
@@ -224,5 +224,6 @@ function refresh(){view=='stock'?fillStock():view=='credit'?fillCredit():render(
 addEventListener('hashchange',render);setInterval(head,30000);head();render();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+try{if(location.protocol.startsWith('http')&&!localStorage.getItem(KEY)&&!localStorage.getItem(BAK))fetch('data.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(o=>{if(o&&Array.isArray(o.products)&&Array.isArray(o.credits)&&(o.products.length||o.credits.length||o.owner)){db=Object.assign(blank(),o);mig();save();head();render()}}).catch(()=>{})}catch(e){}
 try{if(!db.owner&&!localStorage.getItem('boutique_asked')){localStorage.setItem('boutique_asked','1');setTimeout(askOwner,400)}}catch(e){}
 </script></body></html>
